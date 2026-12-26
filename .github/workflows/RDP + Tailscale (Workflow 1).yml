@@ -53,19 +53,47 @@ jobs:
           "RUNTIME_MINUTES=$rt"|Out-File -Append $env:GITHUB_ENV
           Write-Host "Runtime set to $rt minutes"
 
-      - name: Install + Configure Tailscale
+            - name: Fast Install + Configure Tailscale
         run: |
-          $ts="$env:ProgramFiles\Tailscale\tailscale.exe"
-          if(-not(Test-Path $ts)){
-            $url="https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
-            $dst="$env:TEMP\tailscale.msi"
-            Invoke-WebRequest $url -OutFile $dst
-            Start-Process msiexec.exe -ArgumentList "/i","`"$dst`"","/quiet","/norestart" -Wait
+          $ErrorActionPreference = "Stop"
+          $ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
+
+          # Skip installation if already installed
+          if (-not (Test-Path $ts)) {
+            $msi = "$env:TEMP\tailscale.msi"
+            $url = "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
+
+            # Download
+            Invoke-WebRequest -Uri $url -OutFile $msi
+
+            # Silent installation
+            $process = Start-Process msiexec.exe `
+              -ArgumentList "/i `"$msi`" /qn /norestart" `
+              -Wait -PassThru
+
+            Remove-Item $msi -Force -ErrorAction SilentlyContinue
+
+            if ($process.ExitCode -notin @(0, 3010)) {
+              throw "Tailscale installation failed: $($process.ExitCode)"
+            }
           }
+
+          # Start service
+          Start-Service -Name Tailscale -ErrorAction SilentlyContinue
+
+          # Connect
           & $ts up --authkey "${{ inputs.ts_authkey }}" --hostname "bullet1" --accept-dns=true
-          $ip=& $ts ip -4 |Select-Object -First 1
-          "TAILSCALE_IP=$ip"|Out-File -Append $env:GITHUB_ENV
-          Write-Host "Tailscale IPv4: $ip"
+
+          # Verify connection
+          $ip = & $ts ip -4 | Select-Object -First 1
+
+          if (-not $ip) {
+            throw "Tailscale IPv4 not detected!"
+          }
+
+          "TAILSCALE_IP=$ip" | Out-File -Append $env:GITHUB_ENV
+
+          Write-Host "Tailscale connected: $ip"
 
       - name: Enable RDP
         run: |
