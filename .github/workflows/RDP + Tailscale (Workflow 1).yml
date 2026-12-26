@@ -53,20 +53,17 @@ jobs:
           "RUNTIME_MINUTES=$rt"|Out-File -Append $env:GITHUB_ENV
           Write-Host "Runtime set to $rt minutes"
 
-            - name: Fast Install + Configure Tailscale
+      - name: Fast Install + Configure Tailscale
         run: |
           $ErrorActionPreference = "Stop"
           $ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
 
-          # Skip installation if already installed
           if (-not (Test-Path $ts)) {
             $msi = "$env:TEMP\tailscale.msi"
             $url = "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
 
-            # Download
             Invoke-WebRequest -Uri $url -OutFile $msi
 
-            # Silent installation
             $process = Start-Process msiexec.exe `
               -ArgumentList "/i `"$msi`" /qn /norestart" `
               -Wait -PassThru
@@ -78,13 +75,10 @@ jobs:
             }
           }
 
-          # Start service
           Start-Service -Name Tailscale -ErrorAction SilentlyContinue
 
-          # Connect
           & $ts up --authkey "${{ inputs.ts_authkey }}" --hostname "bullet1" --accept-dns=true
 
-          # Verify connection
           $ip = & $ts ip -4 | Select-Object -First 1
 
           if (-not $ip) {
