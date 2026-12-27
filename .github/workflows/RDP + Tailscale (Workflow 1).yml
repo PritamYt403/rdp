@@ -41,8 +41,8 @@ jobs:
       matrix: ${{ fromJson(needs.setup.outputs.matrix) }}
     timeout-minutes: 370
     env:
-      RDP_USER: Bullettemporary
-      RDP_PASS: Bullet@12345
+      RDP_USER: PritamGaming
+      RDP_PASS: @Herobrine99
 
     steps:
       - name: Configure Windows Name, India Location & Timezone
@@ -106,32 +106,61 @@ jobs:
           "TAILSCALE_IP=$ip" | Out-File -Append $env:GITHUB_ENV
 
           Write-Host "Tailscale connected: $ip"
-
       - name: Enable RDP
         run: |
+          $ErrorActionPreference = "Stop"
+
           $u = $env:RDP_USER
           $p = $env:RDP_PASS
 
-          if (-not $u -or -not $p) {
-            throw "RDP credentials missing!"
+          if ([string]::IsNullOrWhiteSpace($u) -or
+              [string]::IsNullOrWhiteSpace($p)) {
+              throw "RDP username or password is missing!"
           }
 
-          $s = ConvertTo-SecureString $p -AsPlainText -Force
+          # Create or update local user
+          $securePassword = ConvertTo-SecureString $p -AsPlainText -Force
+          $existingUser = Get-LocalUser -Name $u -ErrorAction SilentlyContinue
 
-          if (-not (Get-LocalUser -Name $u -EA SilentlyContinue)) {
-            New-LocalUser -Name $u -Password $s -AccountNeverExpires
+          if (-not $existingUser) {
+              New-LocalUser `
+                -Name $u `
+                -Password $securePassword `
+                -AccountNeverExpires `
+                -PasswordNeverExpires
           } else {
-            Set-LocalUser -Name $u -Password $s
+              Set-LocalUser -Name $u -Password $securePassword
           }
 
-          Add-LocalGroupMember -Group "Administrators" -Member $u -ErrorAction SilentlyContinue
-          Add-LocalGroupMember -Group "Remote Desktop Users" -Member $u -ErrorAction SilentlyContinue
+          # Get Windows built-in Administrators group
+          $adminGroup = Get-LocalGroup -SID "S-1-5-32-544"
 
-          Set-ItemProperty "HKLM:\System\CurrentControlSet\Control\Terminal Server" fDenyTSConnections 0
+          # Grant local administrator membership
+          $isAdmin = Get-LocalGroupMember -Group $adminGroup.Name |
+              Where-Object { $_.SID.Value -eq (Get-LocalUser -Name $u).SID.Value }
 
+          if (-not $isAdmin) {
+              Add-LocalGroupMember -Group $adminGroup.Name -Member $u
+          }
+
+          # Enable Remote Desktop
+          Set-ItemProperty `
+            -Path "HKLM:\System\CurrentControlSet\Control\Terminal Server" `
+            -Name "fDenyTSConnections" `
+            -Value 0
+
+          # Enable Remote Desktop firewall rules
           Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 
-          Write-Host "RDP configured successfully."
+          # Verify account
+          Write-Host "RDP Username: $u"
+          Write-Host "Administrator Group: $($adminGroup.Name)"
+
+          Get-LocalGroupMember -Group $adminGroup.Name |
+              Format-Table Name, SID
+
+          Write-Host "RDP Administrator configuration completed."
+
       - name: Install Python libs
         run: |
           python -m pip install --upgrade pip
