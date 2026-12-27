@@ -45,6 +45,24 @@ jobs:
       RDP_PASS: Bullet@12345
 
     steps:
+      - name: Configure Windows Name, India Location & Timezone
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          # Computer Name
+          Rename-Computer -NewName "PritamGaming" -Force
+
+          # Indian Timezone
+          Set-TimeZone -Id "India Standard Time"
+
+          # Indian Region
+          Set-Culture en-IN
+          Set-WinSystemLocale en-IN
+          Set-WinHomeLocation -GeoId 113
+
+          Write-Host "Computer Name: PritamGaming"
+          Write-Host "Timezone: India Standard Time"
+          Write-Host "Region: India"
       - name: Decide runtime
         run: |
           function Yes($v){ "$v" -match '^(?i:true|1|yes|on)$' }
