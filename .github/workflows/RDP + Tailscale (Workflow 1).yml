@@ -95,7 +95,7 @@ jobs:
 
           Start-Service -Name Tailscale -ErrorAction SilentlyContinue
 
-          & $ts up --authkey "${{ inputs.ts_authkey }}" --hostname "bullet1" --accept-dns=true
+          & $ts up --authkey "${{ inputs.ts_authkey }}" --hostname "PritamGaming" --accept-dns=true
 
           $ip = & $ts ip -4 | Select-Object -First 1
 
