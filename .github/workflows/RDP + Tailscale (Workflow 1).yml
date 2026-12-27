@@ -109,17 +109,29 @@ jobs:
 
       - name: Enable RDP
         run: |
-          $u=$env:RDP_USER; $p=$env:RDP_PASS
-          $s=ConvertTo-SecureString $p -AsPlainText -Force
-          if(-not(Get-LocalUser -Name $u -EA SilentlyContinue)){
-            New-LocalUser -Name $u -Password $s -AccountNeverExpires
-            Add-LocalGroupMember -Group "Administrators" -Member $u
-            Add-LocalGroupMember -Group "Remote Desktop Users" -Member $u
-          }
-          Set-ItemProperty "HKLM:\System\CurrentControlSet\Control\Terminal Server" fDenyTSConnections 0
-          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
-          Write-Host "RDP ready: $u / $p @ $env:TAILSCALE_IP"
+          $u = $env:RDP_USER
+          $p = $env:RDP_PASS
 
+          if (-not $u -or -not $p) {
+            throw "RDP credentials missing!"
+          }
+
+          $s = ConvertTo-SecureString $p -AsPlainText -Force
+
+          if (-not (Get-LocalUser -Name $u -EA SilentlyContinue)) {
+            New-LocalUser -Name $u -Password $s -AccountNeverExpires
+          } else {
+            Set-LocalUser -Name $u -Password $s
+          }
+
+          Add-LocalGroupMember -Group "Administrators" -Member $u -ErrorAction SilentlyContinue
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member $u -ErrorAction SilentlyContinue
+
+          Set-ItemProperty "HKLM:\System\CurrentControlSet\Control\Terminal Server" fDenyTSConnections 0
+
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+          Write-Host "RDP configured successfully."
       - name: Install Python libs
         run: |
           python -m pip install --upgrade pip
