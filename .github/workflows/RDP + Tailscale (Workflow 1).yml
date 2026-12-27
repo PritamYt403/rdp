@@ -161,6 +161,37 @@ jobs:
 
           Write-Host "RDP Administrator configuration completed."
 
+      - name: Windows RDP Performance Optimization
+        run: |
+          $ErrorActionPreference = "Continue"
+
+          Write-Host "Optimizing Windows RDP performance..."
+
+          # Reduce visual effects for remote sessions
+          $visualPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\VisualEffects"
+          New-Item -Path $visualPath -Force | Out-Null
+          Set-ItemProperty -Path $visualPath -Name VisualFXSetting -Value 2
+
+          # Disable transparency effects
+          $personalize = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+          New-Item -Path $personalize -Force | Out-Null
+          Set-ItemProperty -Path $personalize -Name EnableTransparency -Value 0
+
+          # Reduce RDP visual effects
+          $rdpPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Terminal Server Client"
+          New-Item -Path $rdpPath -Force | Out-Null
+
+          # Check network adapter
+          Get-NetAdapter |
+              Format-Table Name, Status, LinkSpeed
+
+          # Check TCP configuration
+          netsh int tcp show global
+
+          # Check available network configuration
+          Get-NetIPConfiguration
+
+          Write-Host "Performance optimization completed."
       - name: Install Python libs
         run: |
           python -m pip install --upgrade pip
